@@ -3,6 +3,7 @@
 Findings from the security review (2026-10-29). Highest priority first.
 
 **0.7.0 parser rewrite (branch `security-review`) fixes #1–7, #9, #10, #12, #13.**
+**0.7.3 fixes #20.**
 Still open: #8, #11, and the follow-ups at the bottom.
 
 ## P0 — XSS
@@ -62,3 +63,11 @@ Still open: #8, #11, and the follow-ups at the bottom.
 19. **JS: many unmatched closing tags are slow inside parse5** (quadratic, as in the
     HTML standard's algorithm): 100,000 take ~55s in Node. Browsers cap depth at 512.
     Option: cap input size or nesting before parsing in Node.
+
+## Found later
+
+20. **A leading `:` hides the scheme (Py + JS, P0 XSS, fixed in 0.7.3).**
+    `purify_url` split `:javascript:alert(1)` on `:`, read the empty first part
+    as "no scheme" and returned the rest without the colon, so the output was a
+    working `javascript:alert(1)`. Worked for any `url` rule, with `&#58;` and
+    `&colon;` too. URLs with an empty scheme are now rejected.

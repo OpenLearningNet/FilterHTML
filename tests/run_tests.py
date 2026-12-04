@@ -551,6 +551,33 @@ class TestFiltering(unittest.TestCase):
       result = FilterHTML.filter_html(u'<span id="\u2713">check</span>', spec)
       self.assertEqual('<span>check</span>', result)
 
+   def test_url_with_leading_colon(self):
+      spec = {
+         'a': {
+            'href': 'url'
+         },
+         'img': {
+            'src': 'url'
+         }
+      }
+
+      for url in (
+         ':javascript:alert(1)',
+         ' :javascript:alert(1)',
+         ':JaVaScRiPt:alert(1)',
+         '&#58;javascript:alert(1)',
+         '&colon;javascript&colon;alert(1)',
+         ':vbscript:alert(1)',
+         ':data:text/html,x',
+         ':',
+      ):
+         self.assertEqual('<a href="#"></a>', FilterHTML.filter_html('<a href="%s"></a>' % url, spec))
+
+      self.assertEqual('<img src="#">', FilterHTML.filter_html('<img src=":javascript:alert(1)">', spec))
+
+      for url in ('https://example.com/a?b=1', 'mailto:contact@example.com', '/courses/x', 'page.html', '#top'):
+         self.assertEqual('<a href="%s"></a>' % url, FilterHTML.filter_html('<a href="%s"></a>' % url, spec))
+
    def test_url(self):
       spec = {
          'a': {

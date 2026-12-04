@@ -426,6 +426,30 @@ module.exports.test_entity_encoded_urls = function(test) {
    test.done();
 };
 
+module.exports.test_url_with_leading_colon = function(test) {
+   var spec = {'a': {'href': 'url'}, 'img': {'src': 'url'}};
+   var hidden = [
+      ':javascript:alert(1)',
+      ' :javascript:alert(1)',
+      ':JaVaScRiPt:alert(1)',
+      '&#58;javascript:alert(1)',
+      '&colon;javascript&colon;alert(1)',
+      ':vbscript:alert(1)',
+      ':data:text/html,x',
+      ':'
+   ];
+   var kept = ['https://example.com/a?b=1', 'mailto:contact@example.com', '/courses/x', 'page.html', '#top'];
+
+   hidden.forEach(function(url) {
+      test.equal('<a href="#"></a>', FilterHTML.filter_html('<a href="' + url + '"></a>', spec));
+   });
+   test.equal('<img src="#">', FilterHTML.filter_html('<img src=":javascript:alert(1)">', spec));
+   kept.forEach(function(url) {
+      test.equal('<a href="' + url + '"></a>', FilterHTML.filter_html('<a href="' + url + '"></a>', spec));
+   });
+   test.done();
+};
+
 module.exports.test_script_contents_never_raw = function(test) {
    var payload = '<script><img src=x onerror=alert(1)></script>';
 

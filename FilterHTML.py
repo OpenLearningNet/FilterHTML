@@ -730,6 +730,9 @@ class HTMLFilter(object):
       scheme = ''
       if len(parts) > 1:
          scheme = parts[0]
+         if scheme == '':
+            # a leading ':' is not a scheme; dropping it would turn ':javascript:x' into 'javascript:x'
+            return None
          if '/' in scheme or '#' in scheme:
             scheme = ''
             url = None

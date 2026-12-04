@@ -456,4 +456,24 @@ module.exports.test_lone_less_than = function(test) {
    test.done();
 };
 
+module.exports.test_raw_ampersands_in_attributes = function(test) {
+   var html = '<a href="https://x.com/p?a=1&section=2&param=3&notify=4&copy=5&amp;ok=6&copy;" title="&para &notit">x</a>';
+   var expected = '<a href="https://x.com/p?a=1&amp;section=2&amp;param=3&amp;notify=4&amp;copy=5&amp;ok=6\u00a9"' +
+      ' title="\u00b6 &amp;notit">x</a>';
+   test.equal(expected, FilterHTML.filter_html(html, {'a': {'href': 'url', 'title': 'text'}}));
+   test.done();
+};
+
+module.exports.test_deep_nesting = function(test) {
+   var depth = 5000;
+   var html = new Array(depth + 1).join('<b>') + 'x' + new Array(depth + 1).join('</b>');
+   var result = FilterHTML.filter_html(html, {'b': {}});
+
+   // browsers cap nesting depth and rearrange deeper tags, so check completeness, not shape
+   test.equal('x', result.replace(/<\/?b>/g, ''));
+   test.equal(result.split('<b>').length, result.split('</b>').length);
+   test.equal('x', FilterHTML.filter_html(html, {}));
+   test.done();
+};
+
 // TODO finish off tests as per run_tests.py

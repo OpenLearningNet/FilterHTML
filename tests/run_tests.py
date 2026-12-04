@@ -1,6 +1,6 @@
 from __future__ import print_function
 
-import unittest, re
+import unittest, re, time
 
 import FilterHTML
 
@@ -545,10 +545,38 @@ class TestFiltering(unittest.TestCase):
       self.assertEqual('<b>test<br></b>', FilterHTML.filter_html("<b>test<br>", spec))
       self.assertEqual('<br>test', FilterHTML.filter_html("<br>test</b>", spec))
       self.assertEqual('<span><br>test</span>', FilterHTML.filter_html("<span><br>test</b>", spec))
-      self.assertEqual('<br>test', FilterHTML.filter_html("<br>test<span id=\"foo", spec))
+      # older html.parser versions (e.g. Python 3.8) keep an unfinished tag at the end as text
+      self.assertIn(FilterHTML.filter_html("<br>test<span id=\"foo", spec), ('<br>test', '<br>test&lt;span id="foo'))
 
       result = FilterHTML.filter_html(u'<span id="\u2713">check</span>', spec)
       self.assertEqual('<span>check</span>', result)
+
+   def test_url_with_leading_colon(self):
+      spec = {
+         'a': {
+            'href': 'url'
+         },
+         'img': {
+            'src': 'url'
+         }
+      }
+
+      for url in (
+         ':javascript:alert(1)',
+         ' :javascript:alert(1)',
+         ':JaVaScRiPt:alert(1)',
+         '&#58;javascript:alert(1)',
+         '&colon;javascript&colon;alert(1)',
+         ':vbscript:alert(1)',
+         ':data:text/html,x',
+         ':',
+      ):
+         self.assertEqual('<a href="#"></a>', FilterHTML.filter_html('<a href="%s"></a>' % url, spec))
+
+      self.assertEqual('<img src="#">', FilterHTML.filter_html('<img src=":javascript:alert(1)">', spec))
+
+      for url in ('https://example.com/a?b=1', 'mailto:contact@example.com', '/courses/x', 'page.html', '#top'):
+         self.assertEqual('<a href="%s"></a>' % url, FilterHTML.filter_html('<a href="%s"></a>' % url, spec))
 
    def test_url(self):
       spec = {
@@ -823,6 +851,26 @@ class TestFiltering(unittest.TestCase):
       html_filter = FilterHTML.HTMLFilter({})
       html_filter.filter('<style>unclosed')
       self.assertEqual('hello', html_filter.filter('hello'))
+
+   def test_raw_ampersands_in_attributes(self):
+      # browsers keep "&section=" and "&param" as written in attribute values; only whole entities decode
+      html = '<a href="https://x.com/p?a=1&section=2&param=3&notify=4&copy=5&amp;ok=6&copy;" title="&para &notit">x</a>'
+      expected = ('<a href="https://x.com/p?a=1&amp;section=2&amp;param=3&amp;notify=4&amp;copy=5&amp;ok=6\u00a9"'
+                  ' title="\u00b6 &amp;notit">x</a>')
+      self.assertEqual(expected, FilterHTML.filter_html(html, {'a': {'href': 'url', 'title': 'text'}}))
+
+   def test_deep_nesting(self):
+      depth = 5000
+      html = '<b>' * depth + 'x' + '</b>' * depth
+      self.assertEqual(html, FilterHTML.filter_html(html, {'b': {}}))
+      self.assertEqual('x', FilterHTML.filter_html(html, {}))
+
+   def test_many_unmatched_closing_tags(self):
+      count = 20000
+      start = time.time()
+      result = FilterHTML.filter_html('<b>' * count + '</i>' * count, {'b': {}})
+      self.assertEqual('<b>' * count + '</b>' * count, result)
+      self.assertLess(time.time() - start, 5)
 
 
 if __name__ == '__main__':

@@ -426,6 +426,30 @@ module.exports.test_entity_encoded_urls = function(test) {
    test.done();
 };
 
+module.exports.test_url_with_leading_colon = function(test) {
+   var spec = {'a': {'href': 'url'}, 'img': {'src': 'url'}};
+   var hidden = [
+      ':javascript:alert(1)',
+      ' :javascript:alert(1)',
+      ':JaVaScRiPt:alert(1)',
+      '&#58;javascript:alert(1)',
+      '&colon;javascript&colon;alert(1)',
+      ':vbscript:alert(1)',
+      ':data:text/html,x',
+      ':'
+   ];
+   var kept = ['https://example.com/a?b=1', 'mailto:contact@example.com', '/courses/x', 'page.html', '#top'];
+
+   hidden.forEach(function(url) {
+      test.equal('<a href="#"></a>', FilterHTML.filter_html('<a href="' + url + '"></a>', spec));
+   });
+   test.equal('<img src="#">', FilterHTML.filter_html('<img src=":javascript:alert(1)">', spec));
+   kept.forEach(function(url) {
+      test.equal('<a href="' + url + '"></a>', FilterHTML.filter_html('<a href="' + url + '"></a>', spec));
+   });
+   test.done();
+};
+
 module.exports.test_script_contents_never_raw = function(test) {
    var payload = '<script><img src=x onerror=alert(1)></script>';
 
@@ -453,6 +477,26 @@ module.exports.test_removed_tag_contents = function(test) {
 
 module.exports.test_lone_less_than = function(test) {
    test.equal('1 &lt; 2 and 3 &gt; 2', FilterHTML.filter_html('1 < 2 and 3 > 2', {}));
+   test.done();
+};
+
+module.exports.test_raw_ampersands_in_attributes = function(test) {
+   var html = '<a href="https://x.com/p?a=1&section=2&param=3&notify=4&copy=5&amp;ok=6&copy;" title="&para &notit">x</a>';
+   var expected = '<a href="https://x.com/p?a=1&amp;section=2&amp;param=3&amp;notify=4&amp;copy=5&amp;ok=6\u00a9"' +
+      ' title="\u00b6 &amp;notit">x</a>';
+   test.equal(expected, FilterHTML.filter_html(html, {'a': {'href': 'url', 'title': 'text'}}));
+   test.done();
+};
+
+module.exports.test_deep_nesting = function(test) {
+   var depth = 5000;
+   var html = new Array(depth + 1).join('<b>') + 'x' + new Array(depth + 1).join('</b>');
+   var result = FilterHTML.filter_html(html, {'b': {}});
+
+   // browsers cap nesting depth and rearrange deeper tags, so check completeness, not shape
+   test.equal('x', result.replace(/<\/?b>/g, ''));
+   test.equal(result.split('<b>').length, result.split('</b>').length);
+   test.equal('x', FilterHTML.filter_html(html, {}));
    test.done();
 };
 
